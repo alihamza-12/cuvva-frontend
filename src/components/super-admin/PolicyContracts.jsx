@@ -7,6 +7,7 @@ export default function PolicyContracts({
   policies = [],
   onRefresh,
   axiosInstance,
+  goShorty = false,
 }) {
   const navigate = useNavigate();
 
@@ -23,7 +24,7 @@ export default function PolicyContracts({
     setDeleteLoading(true);
     setDeleteError("");
     try {
-      await axiosInstance.delete(`/api/policies/${deleteTarget._id}`);
+      await axiosInstance.delete(`${goShorty ? "/api/goshorty-policies" : "/api/policies"}/${deleteTarget._id}`);
       setDeleteTarget(null);
       if (onRefresh) onRefresh();
     } catch (error) {
@@ -43,6 +44,7 @@ export default function PolicyContracts({
       const haystack = [
         p?._id,
         p?.policyNumber,
+        p?.quoteReference,
         p?.customerId?.fullName,
         p?.customerId?.email,
         p?.customerId?.phone,
@@ -80,7 +82,7 @@ export default function PolicyContracts({
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-bold tracking-wide text-white">
-              Global Platform Policy Feed
+              {goShorty ? "GoShorty Policy Feed" : "Global Platform Policy Feed"}
             </h3>
             <p className="text-[11px] text-[#6b7280]">
               Live validation view across instantiated active risk coverage
@@ -121,12 +123,12 @@ export default function PolicyContracts({
               <div
                 key={p._id}
                 className="w-full text-left p-4.5 bg-[#060814]/60 border border-[#1e2238] rounded-xl pace-y-3 cursor-pointer hover:border-[#3b4263] hover:ring-1 hover:ring-[#3b4263]/50 transition-all duration-300"
-                onClick={() => navigate(`/admin/policies/${p._id}`)}
+                onClick={() => navigate(`${goShorty ? "/admin/goshorty-policies" : "/admin/policies"}/${p._id}`)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
-                    navigate(`/admin/policies/${p._id}`);
+                    navigate(`${goShorty ? "/admin/goshorty-policies" : "/admin/policies"}/${p._id}`);
                   }
                 }}
               >
@@ -135,7 +137,7 @@ export default function PolicyContracts({
                   <div className="flex items-center gap-2 min-w-0">
                     <FileText size={14} className="text-[#644aff] shrink-0" />
                     <span className="text-[#8a8fbc] font-bold font-mono text-[11px] break-all">
-                      ID: {p._id}
+                      {goShorty ? `Policy: ${p.policyNumber} · Quote: ${p.quoteReference}` : `ID: ${p._id}`}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">

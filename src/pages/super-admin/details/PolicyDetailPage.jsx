@@ -1,18 +1,20 @@
-import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft, FileText, Car, User, ShieldAlert, Trash2 } from "lucide-react";
 
 import Sidebar from "../../../components/super-admin/Sidebar";
 import { deletePolicy, getPolicyById } from "../../../app/api/policyApi";
+import { httpClient } from "../../../app/api/httpClient";
 import { updatePolicyById } from "../../../app/api/policyUpdateApi";
 import CurrencyInput from "../../../components/common/CurrencyInput";
 import MaskedDateInput from "../../../components/common/MaskedDateInput";
 import MaskedTimeInput from "../../../components/common/MaskedTimeInput";
 import ConfirmDeleteModal from "../../../components/common/ConfirmDeleteModal";
 
-export default function PolicyDetailPage() {
+export default function PolicyDetailPage({ goShorty = false }) {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -22,8 +24,8 @@ export default function PolicyDetailPage() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [policy, setPolicy] = useState(null);
-
   const [updating, setUpdating] = useState(false);
+  const goShortyUpdateLock = useRef(false);
   const [updateError, setUpdateError] = useState("");
   const [updateSuccess, setUpdateSuccess] = useState("");
 
@@ -42,7 +44,7 @@ export default function PolicyDetailPage() {
   });
 
   const isEditMode =
-    new URLSearchParams(window.location.search).get("edit") === "1";
+    new URLSearchParams(goShorty ? location.search : window.location.search).get("edit") === "1";
 
   useEffect(() => {
     let mounted = true;
@@ -51,7 +53,7 @@ export default function PolicyDetailPage() {
       setLoading(true);
       setError("");
       try {
-        const res = await getPolicyById(id);
+        const res = await (goShorty ? httpClient.get(`/api/goshorty-policies/${id}`) : getPolicyById(id));
         if (!mounted) return;
         setPolicy(res.data?.policy || null);
       } catch (err) {
@@ -61,7 +63,7 @@ export default function PolicyDetailPage() {
         // showing a generic failure.
         setError(
           err.response?.status === 404
-            ? "This policy is no longer available. It may have been removed automatically 20 days after its cover ended."
+            ? (goShorty ? "This GoShorty policy is not available." : "This policy is no longer available. It may have been removed automatically 20 days after its cover ended.")
             : err.response?.data?.message || "Failed to load policy detail.",
         );
       } finally {
@@ -75,7 +77,7 @@ export default function PolicyDetailPage() {
     return () => {
       mounted = false;
     };
-  }, [id]);
+  }, [id, goShorty]);
 
   useEffect(() => {
     if (!policy) return;
@@ -126,7 +128,8 @@ export default function PolicyDetailPage() {
 
   const handleUpdatePolicy = async (e) => {
     e.preventDefault();
-    if (!policy?._id) return;
+    if (!policy?._id || (goShorty && goShortyUpdateLock.current)) return;
+    if (goShorty) goShortyUpdateLock.current = true;
 
     setUpdating(true);
     setUpdateError("");
@@ -147,14 +150,32 @@ export default function PolicyDetailPage() {
         internalNotes: editForm.internalNotes,
       };
 
-      const res = await updatePolicyById(policy._id, payload);
+      const res = await (goShorty ? httpClient.patch(`/api/goshorty-policies/${policy._id}`, payload) : updatePolicyById(policy._id, payload));
       setUpdateSuccess(res.data?.message || "Policy updated successfully.");
 
-      const refreshed = await getPolicyById(policy._id);
-      setPolicy(refreshed.data?.policy || null);
+      if (goShorty) {
+        // PATCH already succeeded. A failed follow-up GET must not imply the
+        // save failed or encourage another email-producing submission.
+        if (res.data?.policy) {
+          setPolicy(res.data.policy);
+        } else {
+          try {
+            const refreshed = await httpClient.get(`/api/goshorty-policies/${policy._id}`);
+            if (refreshed.data?.policy) setPolicy(refreshed.data.policy);
+            else setUpdateSuccess("Policy saved. Refresh the page to see the latest details.");
+          } catch {
+            setUpdateSuccess("Policy saved. Refresh the page to see the latest details.");
+          }
+        }
+        navigate({ pathname: location.pathname, search: "" }, { replace: true, state: null });
+      } else {
+        const refreshed = await getPolicyById(policy._id);
+        setPolicy(refreshed.data?.policy || null);
+      }
     } catch (err) {
-      setUpdateError(err.response?.data?.message || "Failed to update policy.");
+      setUpdateError(goShorty && !err.response ? "The save result is unknown. Refresh the policy and check its details before trying again." : (err.response?.data?.message || "Failed to update policy."));
     } finally {
+      if (goShorty) goShortyUpdateLock.current = false;
       setUpdating(false);
     }
   };
@@ -187,6 +208,9 @@ export default function PolicyDetailPage() {
           </h1>
         </div>
 
+        {goShorty && !updateSuccess && location.state?.goShortyNotice && <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">{location.state.goShortyNotice}</div>}
+        {goShorty && !isEditMode && updateSuccess && <div role="status" className="rounded-xl border border-green-500/30 bg-green-500/10 p-3 text-xs text-green-300">{updateSuccess}</div>}
+        {goShorty && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">Administrative record only. Insurer integration and approved GoShorty policy documents are not connected.</div>}
         {loading && (
           <div className="text-xs text-[#8a8fbc] animate-pulse">
             Loading policy record...
@@ -211,6 +235,7 @@ export default function PolicyDetailPage() {
                     <div>
                       <div className="text-[11px] text-[#8a8fbc] font-mono uppercase tracking-wider break-all">
                         {policy.policyNumber ? policy.policyNumber : policy._id}
+                        {goShorty && <div>Quote reference: {policy.quoteReference}</div>}
                       </div>
                       <div className="mt-1 text-sm font-bold text-white">
                         {policy.policyType || "Short Term"} •{" "}
@@ -226,7 +251,10 @@ export default function PolicyDetailPage() {
                     <button
                       type="button"
                       className="px-3 py-2 rounded-xl bg-[#644aff]/10 border border-[#644aff]/30 hover:bg-[#644aff]/20 text-xs uppercase tracking-wider font-bold"
-                      onClick={() => navigate(`?edit=1`)}
+                      onClick={() => {
+                        if (goShorty) { setUpdateSuccess(""); setUpdateError(""); }
+                        navigate(`?edit=1`);
+                      }}
                     >
                       Edit Policy
                     </button>
@@ -621,11 +649,11 @@ export default function PolicyDetailPage() {
           setDeleteLoading(true);
           setDeleteError("");
           try {
-            await deletePolicy(policy._id);
+            await (goShorty ? httpClient.delete(`/api/goshorty-policies/${policy._id}`) : deletePolicy(policy._id));
             setDeleteOpen(false);
             // The record is gone, so return to the list rather than sit on a
             // detail page for something that no longer exists.
-            navigate("/admin/dashboard?tab=policies", { replace: true });
+            navigate(goShorty ? "/admin/dashboard?tab=goshorty-policies" : "/admin/dashboard?tab=policies", { replace: true });
           } catch (deleteErr) {
             setDeleteError(
               deleteErr?.response?.data?.message ||

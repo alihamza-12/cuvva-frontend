@@ -18,6 +18,10 @@ export const updateNotificationPreferences = async (preferences) =>
 export const getCustomerVehicles = async (customerId, config = {}) =>
   httpClient.get(`/api/customers/${customerId}/vehicles`, config);
 
+// Separate GoShorty account/policy history; never send a GoShorty ID to Cuvva customer APIs.
+export const getGoShortyCustomerVehicles = async (customerId, config = {}) =>
+  httpClient.get(`/api/management/goshorty-users/${customerId}/vehicles`, config);
+
 /*
  * The signed-in customer's own profile, including their residential address.
  */

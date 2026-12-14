@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Car, Loader2, Search } from "lucide-react";
 
-import { getCustomerVehicles } from "../../app/api/customerApi";
+import { getCustomerVehicles, getGoShortyCustomerVehicles } from "../../app/api/customerApi";
 import {
   getVehicleByRegistration,
   searchVehicles,
@@ -53,6 +53,7 @@ const describeVehicle = (vehicle) => {
 
 export default function VehicleRegistrationSelect({
   customerId,
+  project = "cuvva",
   value = "",
   onSelectVehicle,
   onRegistrationChange,
@@ -91,7 +92,8 @@ export default function VehicleRegistrationSelect({
     const controller = new AbortController();
     setHistoryState("loading");
 
-    getCustomerVehicles(customerId, { signal: controller.signal })
+    const fetchHistory = project === "goshorty" ? getGoShortyCustomerVehicles : getCustomerVehicles;
+    fetchHistory(customerId, { signal: controller.signal })
       .then((response) => {
         setHistory(response.data?.vehicles || []);
         setHistoryState("ready");
@@ -106,7 +108,7 @@ export default function VehicleRegistrationSelect({
       });
 
     return () => controller.abort();
-  }, [customerId]);
+  }, [customerId, project]);
 
   /* ---------------- click outside / escape -------------------------------- */
   useEffect(() => {

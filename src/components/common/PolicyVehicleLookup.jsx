@@ -144,6 +144,7 @@ export default function PolicyVehicleLookup({
   onVehicleResolved,
   accent = "purple",
   customerId = "",
+  project = "cuvva",
 }) {
   const accentBorder =
     accent === "cyan" ? "focus:border-[#00f0ff]" : "focus:border-[#644aff]";
@@ -367,8 +368,8 @@ export default function PolicyVehicleLookup({
         <div className="text-[10px] font-bold uppercase tracking-wider text-[#8a8fbc]">
           Vehicle registration (required)
         </div>
-        <div className="flex flex-col gap-2 mt-2 sm:flex-row">
-          <div className="relative flex-1">
+        <div className={project === "goshorty" ? "flex flex-row gap-2 mt-2" : "flex flex-col gap-2 mt-2 sm:flex-row"}>
+          <div className={project === "goshorty" ? "relative flex-1 min-w-0" : "relative flex-1"}>
             {/*
               Registration is now a dropdown of the customer's previous
               vehicles. Picking one resolves it immediately (it already has a
@@ -377,6 +378,7 @@ export default function PolicyVehicleLookup({
             */}
             <VehicleRegistrationSelect
               customerId={customerId}
+              project={project}
               value={registration}
               accentBorder={accentBorder}
               accentSelected={
@@ -415,7 +417,7 @@ export default function PolicyVehicleLookup({
             type="button"
             onClick={handleSearch}
             disabled={lookupState === "searching" || !registration}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-5 text-[10px] font-bold uppercase disabled:opacity-40 ${buttonClass}`}
+            className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border ${project === "goshorty" ? "shrink-0 px-3 sm:px-5" : "px-5"} text-[10px] font-bold uppercase disabled:opacity-40 ${buttonClass}`}
           >
             <Search size={14} />
             {lookupState === "searching" ? "Searching..." : "Search"}

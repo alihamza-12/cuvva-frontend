@@ -31,7 +31,9 @@ export default function CreatePolicy({
 }) {
   const navigate = useNavigate();
 
+  const [project, setProject] = useState("");
   const [localCustomers, setLocalCustomers] = useState(customers);
+  const [projectError, setProjectError] = useState("");
 
   const [form, setForm] = useState({
     customerId: "",
@@ -55,32 +57,23 @@ export default function CreatePolicy({
   const [submitting, setSubmitting] = useState(false);
   const [vehicleLookupKey, setVehicleLookupKey] = useState(0);
 
-  const needsFetchCustomers = useMemo(
-    () => localCustomers.length === 0,
-    [localCustomers],
-  );
-
   useEffect(() => {
+    if (!project) { setLocalCustomers([]); return; }
     let mounted = true;
-
     const load = async () => {
+      setProjectError("");
       try {
-        if (needsFetchCustomers) {
+        if (project === "cuvva") {
           const res = await axiosInstance.get("/api/management/customers");
-          if (!mounted) return;
-          setLocalCustomers(res.data?.customers || []);
+          if (mounted) setLocalCustomers(res.data?.customers || []);
+        } else {
+          let page=1, all=[], total=0;
+          do { const res=await axiosInstance.get("/api/management/goshorty-users",{params:{page,directory:"1"}}); all.push(...res.data.users); total=res.data.total; if(!res.data.users.length)break; page++; } while(all.length<total);
+          if(mounted) setLocalCustomers(all.filter(u=>u.role === "Customer"));
         }
-      } catch {
-        // Keep whatever customer list was provided via props.
-      }
-    };
-
-    load();
-
-    return () => {
-      mounted = false;
-    };
-  }, [needsFetchCustomers, axiosInstance]);
+      } catch { if(mounted) { setLocalCustomers([]); setProjectError("Could not load customers for the selected project."); } }
+    }; load(); return () => { mounted=false; };
+  }, [project, axiosInstance]);
 
   const customerOptions = useMemo(() => {
     return localCustomers.map((c) => ({
@@ -114,6 +107,7 @@ export default function CreatePolicy({
     setForm((previous) => ({
       ...previous,
       customerId,
+      vehicleId: project === "goshorty" && previous.customerId !== customerId ? "" : previous.vehicleId,
       cardLast4: selectedCustomer?.lastFourDigits
         ? digitsOnly(selectedCustomer.lastFourDigits)
         : "",
@@ -132,6 +126,7 @@ export default function CreatePolicy({
   const buildFieldErrors = () => {
     const next = {};
 
+    if (!project) next.project = "Select a project.";
     if (!form.customerId) next.customerId = "Select a customer.";
     if (!form.vehicleId) next.vehicleId = "Select a vehicle for this policy.";
     if (!form.premiumAmount || Number(form.premiumAmount) <= 0) {
@@ -208,7 +203,7 @@ export default function CreatePolicy({
     };
 
     try {
-      const res = await axiosInstance.post("/api/policies", payload);
+      const res = await axiosInstance.post(project === "goshorty" ? "/api/goshorty-policies" : "/api/policies", payload);
       setFormSuccess(res.data?.message || "Policy created successfully.");
 
       setForm({
@@ -237,11 +232,11 @@ export default function CreatePolicy({
        */
       const createdPolicyId = res?.data?.policy?._id;
       const destination = createdPolicyId
-        ? `/admin/policies/${createdPolicyId}`
-        : "/admin/dashboard?tab=own-policies";
+        ? (project === "goshorty" ? `/admin/goshorty-policies/${createdPolicyId}` : `/admin/policies/${createdPolicyId}`)
+        : (project === "goshorty" ? "/admin/dashboard?tab=goshorty-policies" : "/admin/dashboard?tab=own-policies");
 
       setTimeout(() => {
-        navigate(destination, { replace: true });
+        navigate(destination, project === "goshorty" ? { replace: true, state: { goShortyNotice: res.data?.message } } : { replace: true });
       }, 900);
     } catch (err) {
       setFormError(err.response?.data?.message || "Error creating policy.");
@@ -282,10 +277,17 @@ export default function CreatePolicy({
           )}
 
           <div className="space-y-1">
+            <label htmlFor="policy-project" className="text-[10px] font-bold text-[#8a8fbc] uppercase tracking-wider">Project</label>
+            <select id="policy-project" value={project} onChange={e => { setProject(e.target.value); setLocalCustomers([]); setForm(f=>({...f,customerId:"",vehicleId:"",cardLast4:""})); setVehicleLookupKey(v=>v+1); setFieldErrors({}); }} className="w-full min-h-[44px] bg-[#0d0f1d] border border-[#1e2238] rounded-xl p-2 text-white"><option value="">Select project</option><option value="cuvva">Cuvva</option><option value="goshorty">GoShorty</option></select>
+            <FieldError message={fieldErrors.project || projectError} />
+          </div>
+          {project === "goshorty" && <div role="note" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-300">GoShorty records are not connected to an insurer or approved documents yet. The email is only a temporary test message, not an insurance certificate.</div>}
+          <div className="space-y-1">
             <label className="text-[10px] font-bold text-[#8a8fbc] uppercase tracking-wider">
               Customer
             </label>
             <CustomerSearchSelect
+              key={project}
               options={customerOptions}
               value={form.customerId}
               onChange={handleCustomerChange}
@@ -302,6 +304,7 @@ export default function CreatePolicy({
             <PolicyVehicleLookup
               key={`${vehicleLookupKey}-${form.customerId}`}
               customerId={form.customerId}
+              project={project}
               accent="purple"
               onVehicleResolved={(vehicle) => {
                 setForm((current) => ({

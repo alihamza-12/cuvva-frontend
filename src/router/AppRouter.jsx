@@ -144,6 +144,7 @@ export default function AppRouter() {
           />
           <Route path="sub-admins/:id" element={<SubAdminDetailPage />} />
           <Route path="policies/:id" element={<PolicyDetailPage />} />
+          <Route path="goshorty-policies/:id" element={<PolicyDetailPage goShorty />} />
         </Route>
 
         <Route

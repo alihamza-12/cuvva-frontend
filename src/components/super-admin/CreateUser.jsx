@@ -64,6 +64,7 @@ const EMPTY_FORM = {
   email: "",
   password: "",
   role: "Sub Admin",
+  project: "",
   durationDays: "",
   dateOfBirth: "",
   gender: "",
@@ -109,6 +110,9 @@ export default function CreateUser({ axiosInstance, onCreated }) {
   const buildFieldErrors = () => {
     const next = {};
 
+    if (!["cuvva", "goshorty"].includes(formData.project)) {
+      next.project = "Select a project.";
+    }
     if (!formData.fullName.trim()) {
       next.fullName = "Full name is required.";
     }
@@ -184,6 +188,7 @@ export default function CreateUser({ axiosInstance, onCreated }) {
         email: formData.email.trim().toLowerCase(),
         password: formData.password,
         role: formData.role,
+        project: formData.project,
       };
 
       if (formData.durationDays && formData.durationDays.trim() !== "") {
@@ -215,8 +220,8 @@ export default function CreateUser({ axiosInstance, onCreated }) {
 
       const response = await axiosInstance.post("/api/auth/register", payload);
 
-      setSuccess(response.data?.message || `User created as ${payload.role}.`);
-      setFormData({ ...EMPTY_FORM, role: formData.role });
+      setSuccess((response.data?.message || `User created as ${payload.role}.`) + (response.data?.user?.clientReference ? ` Client reference: ${response.data.user.clientReference}` : ""));
+      setFormData({ ...EMPTY_FORM, role: formData.role, project: formData.project });
 
       if (onCreated) onCreated();
 
@@ -226,7 +231,7 @@ export default function CreateUser({ axiosInstance, onCreated }) {
        * accounts stay on this form.
        */
       const createdCustomerId = response?.data?.user?.id;
-      if (payload.role === "Customer" && createdCustomerId) {
+      if (payload.project === "cuvva" && payload.role === "Customer" && createdCustomerId) {
         setTimeout(() => {
           navigate(`/admin/customers/${createdCustomerId}`, { replace: true });
         }, 900);
@@ -269,6 +274,17 @@ export default function CreateUser({ axiosInstance, onCreated }) {
               <span>{success}</span>
             </div>
           )}
+
+          <div className="space-y-1">
+            <label htmlFor="create-user-project" className="text-[10px] font-bold text-[#8a8fbc] uppercase tracking-wider">Project *</label>
+            <select id="create-user-project" value={formData.project} onChange={handleTextChange("project")} aria-required="true" aria-invalid={!!fieldErrors.project} className={`w-full min-h-[44px] bg-[#0d0f1d] border rounded-xl p-3 text-xs outline-none text-white focus:border-[#644aff] transition-colors ${fieldErrors.project ? "border-red-500" : "border-[#1e2238]"}`}>
+              <option value="">Select a project</option>
+              <option value="cuvva">Cuvva</option>
+              <option value="goshorty">GoShorty</option>
+            </select>
+            <FieldError message={fieldErrors.project} />
+            {formData.project === "goshorty" && <p className="text-[11px] text-[#8a8fbc]">GoShorty accounts are saved separately. Customer sign-in requires GoShorty configuration; Sub Admin access is not available yet.</p>}
+          </div>
 
           <div className="space-y-1">
             <label className="text-[10px] font-bold text-[#8a8fbc] uppercase tracking-wider">

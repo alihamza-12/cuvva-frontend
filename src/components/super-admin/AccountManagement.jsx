@@ -14,7 +14,7 @@ import {
 import ConfirmDeleteModal from "../common/ConfirmDeleteModal";
 import UppercaseInput from "../common/UppercaseInput";
 import TitleCaseInput from "../common/TitleCaseInput";
-import { digitsOnly } from "../../utils/titleCase";
+import { digitsOnly, toTitleCaseLive } from "../../utils/titleCase";
 import {
   getSuspensionSummary,
   requestSuspensionDays,
@@ -26,6 +26,8 @@ export default function AccountManagement({
   onRefresh,
   axiosInstance,
   ownCustomersOnly = false,
+  goShorty = false,
+  onViewDetails,
 }) {
   const navigate = useNavigate();
 
@@ -47,7 +49,7 @@ export default function AccountManagement({
     setDeleteLoading(true);
     setDeleteError("");
     try {
-      await axiosInstance.delete(`/api/management/customers/${deleteTarget._id}`);
+      await axiosInstance.delete(goShorty ? `/api/management/goshorty-users/${deleteTarget._id}` : `/api/management/customers/${deleteTarget._id}`);
       setDeleteTarget(null);
       if (onRefresh) onRefresh();
     } catch (error) {
@@ -92,9 +94,10 @@ export default function AccountManagement({
         user.fullName.toLowerCase().includes(normalizedQuery) ||
         (user.drivingLicenceNumber || "")
           .toLowerCase()
-          .includes(normalizedQuery),
+          .includes(normalizedQuery) ||
+        (goShorty && (user.clientReference || "").toLowerCase().includes(normalizedQuery)),
     );
-  }, [activeList, normalizedQuery]);
+  }, [activeList, normalizedQuery, goShorty]);
 
   const closeEdit = () => {
     setEditOpen(false);
@@ -169,7 +172,7 @@ export default function AccountManagement({
       return;
     }
     try {
-      await axiosInstance.patch(`/api/management/status/${userId}`, {
+      await axiosInstance.patch(goShorty ? `/api/management/goshorty-users/${userId}/status` : `/api/management/status/${userId}`, {
         status: nextStatus,
         suspensionDays,
       });
@@ -236,7 +239,9 @@ export default function AccountManagement({
         payload.lastFourDigits = editLastFour.trim();
       }
 
-      if (activeDirectoryTab === "subAdmins") {
+      if (goShorty) {
+        await axiosInstance.patch(`/api/management/goshorty-users/${editTarget._id}`, payload);
+      } else if (activeDirectoryTab === "subAdmins") {
         await axiosInstance.patch(
           `/api/management/subadmins/${editTarget._id}`,
           payload,
@@ -278,7 +283,7 @@ export default function AccountManagement({
 
               <input
                 type="text"
-                placeholder="Search name, email or licence..."
+                placeholder={goShorty ? "Search name, email, licence or client reference..." : "Search name, email or licence..."}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-10 py-2 bg-[#060814] border border-[#1e2238] rounded-xl text-xs text-white placeholder:text-[#3a3f5f] outline-none focus:border-[#644aff] transition-all"
@@ -345,11 +350,8 @@ export default function AccountManagement({
                   <article
                     key={userRecord._id}
                     onClick={() => {
-                      const base =
-                        activeDirectoryTab === "subAdmins"
-                          ? `/admin/sub-admins/${userRecord._id}`
-                          : `/admin/customers/${userRecord._id}`;
-                      navigate(base);
+                      if (goShorty) onViewDetails(userRecord._id);
+                      else navigate(activeDirectoryTab === "subAdmins" ? `/admin/sub-admins/${userRecord._id}` : `/admin/customers/${userRecord._id}`);
                     }}
                     className="rounded-2xl border border-[#1e2238] bg-[#0d0f1d] p-4 cursor-pointer"
                   >
@@ -402,11 +404,8 @@ export default function AccountManagement({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          const base =
-                            activeDirectoryTab === "subAdmins"
-                              ? `/admin/sub-admins/${userRecord._id}`
-                              : `/admin/customers/${userRecord._id}`;
-                          navigate(base);
+                          if (goShorty) onViewDetails(userRecord._id);
+                          else navigate(activeDirectoryTab === "subAdmins" ? `/admin/sub-admins/${userRecord._id}` : `/admin/customers/${userRecord._id}`);
                         }}
                         className="w-full min-h-[44px] rounded-xl bg-[#060814] border border-[#1e2238] text-[#8a8fbc] font-bold text-[11px] uppercase tracking-wider hover:border-[#644aff] hover:text-white transition-all"
                       >
@@ -439,6 +438,7 @@ export default function AccountManagement({
                           "Manage Status"
                         )}
                       </button>
+                      {goShorty && activeDirectoryTab === "customers" && <button type="button" onClick={(e) => { e.stopPropagation(); setDeleteError(""); setDeleteTarget(userRecord); }} className="w-full min-h-[44px] rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 font-bold text-[11px] uppercase">Delete</button>}
                     </div>
                   </article>
                 ))}
@@ -460,11 +460,8 @@ export default function AccountManagement({
                   <tr
                     key={userRecord._id}
                     onClick={() => {
-                      const base =
-                        activeDirectoryTab === "subAdmins"
-                          ? `/admin/sub-admins/${userRecord._id}`
-                          : `/admin/customers/${userRecord._id}`;
-                      navigate(base);
+                      if (goShorty) onViewDetails(userRecord._id);
+                      else navigate(activeDirectoryTab === "subAdmins" ? `/admin/sub-admins/${userRecord._id}` : `/admin/customers/${userRecord._id}`);
                     }}
                     className="cursor-pointer group hover:bg-[#1a1d33] transition-colors"
                   >
@@ -869,13 +866,13 @@ export default function AccountManagement({
       <ConfirmDeleteModal
         open={Boolean(deleteTarget)}
         title="Delete customer"
-        message="The customer and all of their policies will be permanently removed."
+        message={goShorty ? "This GoShorty customer account will be permanently removed." : "The customer and all of their policies will be permanently removed."}
         itemLabel={deleteTarget?.fullName || ""}
         details={
           deleteTarget
             ? [
                 deleteTarget.email,
-                "All policies for this customer will also be deleted.",
+                goShorty ? "Delete this customer’s GoShorty policies first. Ambiguous Cuvva policy references require review." : "All policies for this customer will also be deleted.",
               ].filter(Boolean)
             : []
         }

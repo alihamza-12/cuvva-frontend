@@ -68,6 +68,7 @@ export default function Sidebar({
       icon: Shield,
       href: "/admin/dashboard?tab=policies",
     },
+    { id: "goshorty-policies", name: "GoShorty Policies", icon: Shield, href: "/admin/dashboard?tab=goshorty-policies" },
     {
       id: "create-user",
       name: "Create user",
@@ -91,6 +92,12 @@ export default function Sidebar({
       name: "Cuvvafy Pricing",
       icon: PoundSterling,
       href: "/admin/dashboard?tab=cuvvafy-pricing",
+    },
+    {
+      id: "goshorty-users",
+      name: "GoShorty users",
+      icon: Users,
+      href: "/admin/dashboard?tab=goshorty-users",
     },
   ];
 
@@ -185,9 +192,9 @@ export default function Sidebar({
           {(() => {
             const sections = [
               { title: "Overview", items: [menuItems[0]] },
-              { title: "Management", items: menuItems.slice(1, 6) },
+              { title: "Management", items: [...menuItems.slice(1, 6), menuItems[menuItems.length - 1]] },
               { title: "Catalog", items: menuItems.slice(6, 8) },
-              { title: "Create", items: menuItems.slice(8) },
+              { title: "Create", items: menuItems.slice(8, -1) },
             ];
 
             return sections.map((section, sIdx) => (

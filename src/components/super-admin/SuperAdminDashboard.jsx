@@ -25,7 +25,9 @@ import OwnPoliciesManagement from "./OwnPoliciesManagement";
 import PolicyContracts from "./PolicyContracts";
 
 import CreateUser from "./CreateUser";
+import GoShortyUsers from "./GoShortyUsers";
 import CreatePolicy from "./CreatePolicy";
+import GoShortyPolicies from "./GoShortyPolicies";
 import CreateVehicle from "./CreateVehicle";
 import CuvvafyPricingManagement from "./CuvvafyPricingManagement";
 
@@ -120,6 +122,8 @@ export default function SuperAdminDashboard() {
       "policies",
 
       "create-user",
+      "goshorty-users",
+      "goshorty-policies",
       "create-policy",
       "create-vehicle",
       "cuvvafy-pricing",
@@ -285,6 +289,10 @@ export default function SuperAdminDashboard() {
               axiosInstance={api}
             />
           )}
+
+          {activeTab === "goshorty-policies" && <GoShortyPolicies axiosInstance={api} />}
+
+          {activeTab === "goshorty-users" && <GoShortyUsers axiosInstance={api} />}
 
           {activeTab === "create-user" && (
             <CreateUser
